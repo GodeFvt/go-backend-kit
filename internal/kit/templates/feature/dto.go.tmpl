@@ -1,0 +1,16 @@
+package handler
+
+import feature "{{.Module}}/internal/{{.Name}}/v1"
+
+type createRequest struct {
+	Title string `json:"title"`
+}
+
+type recordResponse struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+func response(record feature.Record) recordResponse {
+	return recordResponse{ID: record.ID, Title: record.Title}
+}

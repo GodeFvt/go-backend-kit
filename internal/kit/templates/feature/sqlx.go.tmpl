@@ -1,0 +1,43 @@
+package repository
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jmoiron/sqlx"
+
+	feature "{{.Module}}/internal/{{.Name}}/v1"
+)
+
+type Repository struct {
+	db *sqlx.DB
+}
+
+func New(db *sqlx.DB) *Repository {
+	return &Repository{db: db}
+}
+
+type row struct {
+	ID    string `db:"id"`
+	Title string `db:"title"`
+}
+
+func (r *Repository) List(ctx context.Context, limit int) ([]feature.Record, error) {
+	rows := make([]row, 0)
+	if err := r.db.SelectContext(ctx, &rows, `SELECT id, title FROM "{{.Name}}" ORDER BY id LIMIT $1`, limit); err != nil {
+		return nil, fmt.Errorf("select {{.Name}}: %w", err)
+	}
+	result := make([]feature.Record, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, feature.Record{ID: row.ID, Title: row.Title})
+	}
+	return result, nil
+}
+
+func (r *Repository) Create(ctx context.Context, record feature.Record) error {
+	_, err := r.db.ExecContext(ctx, `INSERT INTO "{{.Name}}" (id, title) VALUES ($1, $2)`, record.ID, record.Title)
+	if err != nil {
+		return fmt.Errorf("insert {{.Name}}: %w", err)
+	}
+	return nil
+}

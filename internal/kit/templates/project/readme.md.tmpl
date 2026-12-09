@@ -1,0 +1,54 @@
+# {{.Module}}
+
+An Echo API with a PostgreSQL starter feature, configured for {{.PostgresAccess}}. Add MongoDB per feature.
+
+## Run the starter
+
+Install [Go](https://go.dev/dl/), [Docker with Compose](https://docs.docker.com/compose/install/) and the migration CLI. Run these commands from this project directory. Docker Compose starts PostgreSQL on loopback.
+
+```sh
+go install -tags "postgres mongodb" github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1
+docker compose up -d --wait postgres
+```
+
+**PowerShell**
+
+```powershell
+$env:POSTGRES_URL = 'postgres://bekit:localdev@127.0.0.1:5432/bekit?sslmode=disable'
+migrate -database $env:POSTGRES_URL -path migrations/postgres up
+go run ./cmd/api
+```
+
+**Bash or Zsh**
+
+```sh
+export POSTGRES_URL='postgres://bekit:localdev@127.0.0.1:5432/bekit?sslmode=disable'
+migrate -database "$POSTGRES_URL" -path migrations/postgres up
+go run ./cmd/api
+```
+
+If the shell cannot find migrate, add `GOBIN` or `$(go env GOPATH)/bin` to PATH. See [Migrations](docs/migrations.md) for Windows and Unix commands.
+
+Open [Swagger UI](http://127.0.0.1:8080/docs) or send GET requests to [items](http://127.0.0.1:8080/v1/items), [liveness](http://127.0.0.1:8080/livez) and [readiness](http://127.0.0.1:8080/readyz). In Swagger UI, try POST with `{"title":"First item"}`, then list items again. A response of 204 means a health check passed.
+
+## Extend the project
+
+Stop the API with Ctrl+C before restarting it to load newly generated code.
+
+```sh
+bekit add feature products
+bekit add feature auditlogs --db mongo
+docker compose up -d --wait mongo
+```
+
+Configure `MONGODB_URI` and `MONGODB_DATABASE` and apply both stores' pending migrations before restarting. The application reads environment variables from the shell. [.env.example](.env.example) lists the local values and [Migrations](docs/migrations.md) contains commands for both shells.
+
+| Guide | Contents |
+| --- | --- |
+| [Project structure](docs/project-structure.md) | Layers, shared helpers, spec and request flow |
+| [Migrations](docs/migrations.md) | PostgreSQL and MongoDB setup, create, apply, version and rollback |
+| [Swagger](docs/swagger.md) | Feature-owned YAML, root references, lint, bundle and Swagger UI |
+| [gRPC](docs/grpc.md) | Add gRPC to an existing Echo feature |
+| [Items spec](docs/specs/items.md) | Example request, response and acceptance cases |
+
+Run `go test ./...` after editing the generated project.

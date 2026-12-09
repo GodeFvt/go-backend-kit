@@ -1,0 +1,67 @@
+# Database migrations
+
+Use numbered migrations for PostgreSQL and MongoDB. Each database tracks its own applied version. Run a migration as an explicit step before starting the API.
+
+## Install the migration CLI
+
+```sh
+go install -tags "postgres mongodb" github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1
+migrate -version
+```
+
+Ensure the Go bin directory is on PATH. In PowerShell use `$bin = go env GOBIN; if (-not $bin) { $bin = Join-Path (go env GOPATH) 'bin' }; $env:Path = "$bin;$env:Path"`. In Bash use `bin="$(go env GOBIN)"; export PATH="${bin:-$(go env GOPATH)/bin}:$PATH"`.
+
+## PostgreSQL
+
+The first migration creates the `items` table. GORM mode uses these same SQL files.
+
+```powershell
+# PowerShell
+docker compose up -d --wait postgres
+$env:POSTGRES_URL = 'postgres://bekit:localdev@127.0.0.1:5432/bekit?sslmode=disable'
+migrate -database $env:POSTGRES_URL -path migrations/postgres up
+migrate -database $env:POSTGRES_URL -path migrations/postgres version
+```
+
+```sh
+# Bash or Zsh
+docker compose up -d --wait postgres
+export POSTGRES_URL='postgres://bekit:localdev@127.0.0.1:5432/bekit?sslmode=disable'
+migrate -database "$POSTGRES_URL" -path migrations/postgres up
+migrate -database "$POSTGRES_URL" -path migrations/postgres version
+```
+
+For a new schema change, create a pair with `migrate create -ext sql -dir migrations/postgres -seq -digits 6 add_item_index`. Write the forward change in the `.up.sql` file and the reversal in `.down.sql`. For example, an `up` can create an index and its `down` can drop that index.
+
+## MongoDB
+
+Generate a feature to get a working collection and index migration.
+
+```sh
+bekit add feature auditlogs --db mongo
+docker compose up -d --wait mongo
+```
+
+```powershell
+# PowerShell
+$env:MONGODB_URI = 'mongodb://127.0.0.1:27017'
+$env:MONGODB_DATABASE = 'bekit'
+$mongoMigration = 'mongodb://127.0.0.1:27017/bekit?x-transaction-mode=false'
+migrate -database $mongoMigration -path migrations/mongo up
+migrate -database $mongoMigration -path migrations/mongo version
+```
+
+```sh
+# Bash or Zsh
+export MONGODB_URI='mongodb://127.0.0.1:27017'
+export MONGODB_DATABASE='bekit'
+mongo_migration='mongodb://127.0.0.1:27017/bekit?x-transaction-mode=false'
+migrate -database "$mongo_migration" -path migrations/mongo up
+migrate -database "$mongo_migration" -path migrations/mongo version
+```
+
+Create future migrations with `migrate create -ext json -dir migrations/mongo -seq -digits 6 add_audit_type_index`. Each JSON migration is an ordered array of MongoDB commands. The generated example creates a collection and an index. In the local standalone MongoDB, commands are applied one at a time. If any command fails, inspect which changes succeeded before retrying.
+
+## Roll back one step in development
+
+Use `migrate -database <url> -path migrations/postgres down 1` or `migrate -database <mongo-url> -path migrations/mongo down 1` with the variables above. A generated initial down migration drops its table or collection and the records it contains. Reapply with `up` when testing recovery. If `version` reports a dirty migration, inspect the actual schema and repair or revert the partial change before using `force` to align recorded history. Add a new migration to modify a change already applied elsewhere.

@@ -1,0 +1,26 @@
+# Swagger and OpenAPI
+
+The HTTP contract lives in `api-spec/openapi.yml`. The root maps each URL to a feature-owned Path Item. Keep distinct methods for the same URL in that Path Item.
+
+```yaml
+paths:
+  /v1/items:
+    $ref: './items/v1/paths/collection.yml'
+```
+
+## Add or change an endpoint
+
+1. Add the Echo route and edit its feature's Path Item under `api-spec/<feature>/v1/paths/`. Add a root reference for a new path. `bekit add feature` registers the collection path for you.
+2. Give each operation a unique `operationId`, tag, summary, parameters, request and response types, and examples. Keep feature-specific schemas next to paths, and reference shared error shapes under `api-spec/components/`.
+3. Build the bundled JSON and YAML with `bekit docs bundle`. The command resolves local references inside `api-spec/` and validates the contract. It also updates the embedded JSON used by the app.
+4. Restart the API and open `http://127.0.0.1:8080/docs` or fetch `/openapi.json`. Swagger UI loads its assets from jsDelivr. The API serves the bundled JSON independently.
+
+For an additional check with [Redocly CLI](https://redocly.com/docs/cli), use these commands from the project root:
+
+```sh
+npx --yes @redocly/cli@2.89.0 lint --extends=minimal api-spec/openapi.yml
+npx --yes @redocly/cli@2.89.0 bundle api-spec/openapi.yml -o api-spec/openapi_bundle.json
+npx --yes @redocly/cli@2.89.0 bundle api-spec/openapi.yml -o api-spec/openapi_bundle.yml
+```
+
+OpenAPI describes Echo endpoints. See [gRPC](grpc.md) for the separate Protobuf contract.

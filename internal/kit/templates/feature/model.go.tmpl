@@ -1,0 +1,13 @@
+package {{.Name}}
+
+import "context"
+
+type Record struct {
+	ID    string
+	Title string
+}
+
+type Repository interface {
+	List(ctx context.Context, limit int) ([]Record, error)
+	Create(ctx context.Context, record Record) error
+}

@@ -1,0 +1,29 @@
+# Project structure
+
+```text
+cmd/api/                       process signals and startup
+internal/app/                  wiring, listeners, health checks
+internal/db/                   connection pool and client lifecycle
+internal/httpx/                JSON validation, errors and limit helper
+internal/<feature>/v1/
+  model.go                     transport-neutral model and repository interface
+  handler/                     Echo routes and HTTP DTOs
+  usecase/                     application logic and invariants
+  repository/                  SQLx, GORM or MongoDB adapter
+  grpcadapter/                 optional gRPC transport
+proto/<feature>/v1/            optional Protobuf contract and generated stubs
+migrations/postgres/           PostgreSQL migration history
+migrations/mongo/              MongoDB migration history after adding a feature
+api-spec/                      HTTP OpenAPI source and bundled outputs
+docs/specs/                    feature specifications
+```
+
+## Write a feature
+
+1. Describe the actor, outcome, data scope and permitted actions in `docs/specs/<feature>.md`. Specify input, normalization, defaults, result and error behavior. Use Given/When/Then cases for success, invalid input, access and data changes as applicable.
+2. Run `bekit add feature products` for PostgreSQL or `bekit add feature auditlogs --db mongo` for MongoDB. The CLI adds a list and create example and both directions of a migration. Edit generated examples to model the actual feature.
+3. Keep HTTP or Protobuf parsing in the handler. Pass request context to one use-case operation. Implement field rules that apply to every transport in the use case. Keep wire DTOs and driver-specific row types at their boundaries.
+4. Keep query parameters separate from SQL. SQLx repositories use `SelectContext` for lists and `GetContext` for one row. A use case that needs several writes to commit together defines that transaction boundary and runs its queries on one transaction. GORM repositories use `WithContext` and versioned migrations for schema changes. MongoDB adapters use the official driver and define BSON fields explicitly.
+5. Update the Path Item, schemas and examples for Echo in `api-spec/`. Run `bekit docs bundle`, apply migrations, run `go test ./...` and check the HTTP response and saved data. If gRPC exists, also check its status codes and protobuf contract.
+
+The app wires the active database dependencies from the feature registry. Customize individual handlers and use cases in your own files. Put extra HTTP registrations in `internal/app/manual.go`. The CLI maintains `internal/app/wire_gen.go` and `.bekit.json`. Keep both under version control. Run generator commands from the project root.

@@ -1,0 +1,41 @@
+# Add gRPC to an existing feature
+
+The generated server starts with Echo. Add gRPC when a feature needs an RPC interface.
+
+## Install the generators
+
+Install [protoc 36.2](https://github.com/protocolbuffers/protobuf/releases/tag/v36.2) for your OS and put its bin directory on PATH. Then run:
+
+```sh
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+protoc --version
+protoc-gen-go --version
+protoc-gen-go-grpc --version
+```
+
+Ensure the Go bin directory is on PATH as described in [Migrations](migrations.md). From the project root:
+
+```sh
+bekit add grpc items
+go test ./...
+go run ./cmd/api
+```
+
+The sample adds `items.v1.ItemsService/List`. Echo continues listening on `HTTP_ADDR`. gRPC listens on `GRPC_ADDR` (default `127.0.0.1:9090`) and calls the same use case and repository. For example, with grpcurl installed:
+
+```sh
+grpcurl -plaintext -import-path . -proto proto/items/v1/items.proto -d '{}' 127.0.0.1:9090 items.v1.ItemsService/List
+```
+
+This is a local plaintext listener. For remote consumers, configure TLS in front of it or in the gRPC server.
+
+## Add an RPC
+
+Edit `proto/items/v1/items.proto`, keeping field numbers stable and reserving numbers and names of removed fields. Regenerate from the project root:
+
+```sh
+protoc -I . --go_out=. --go_opt=paths=source_relative --go-grpc_out=. --go-grpc_opt=paths=source_relative proto/items/v1/items.proto
+```
+
+Implement the operation in `internal/items/v1/grpcadapter/`. Map Protobuf requests and gRPC errors in the adapter and pass the call context to the shared use case. Commit the `.proto` and both generated Go files. Ordinary build and test commands then need Go only.

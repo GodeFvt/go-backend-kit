@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package {{.Name}}.v1;
+
+option go_package = "{{.Module}}/proto/{{.Name}}/v1;{{.Name}}v1";
+
+service {{.Type}}Service {
+  rpc List(ListRequest) returns (ListResponse);
+}
+
+message ListRequest {
+  // Zero selects the default limit of 20.
+  int32 limit = 1;
+}
+
+message Record {
+  string id = 1;
+  string title = 2;
+}
+
+message ListResponse {
+  repeated Record records = 1;
+}

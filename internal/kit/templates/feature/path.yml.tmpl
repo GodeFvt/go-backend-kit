@@ -1,0 +1,72 @@
+get:
+  tags: [{{.Name}}]
+  summary: List {{.Name}}
+  operationId: list{{.Type}}
+  parameters:
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  responses:
+    '200':
+      description: Records
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: '../schemas/record.yml'
+    '400':
+      description: Invalid limit
+      content:
+        application/json:
+          schema:
+            $ref: '../../../components/error.yml'
+    '500':
+      description: Internal error
+      content:
+        application/json:
+          schema:
+            $ref: '../../../components/error.yml'
+post:
+  tags: [{{.Name}}]
+  summary: Create a record
+  operationId: create{{.Type}}
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required: [title]
+          properties:
+            title:
+              type: string
+              minLength: 1
+              maxLength: 120
+              description: Length after leading and trailing whitespace is trimmed.
+        example:
+          title: Sample title
+  responses:
+    '201':
+      description: Created record
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/record.yml'
+    '400':
+      description: Invalid JSON body or title
+      content:
+        application/json:
+          schema:
+            $ref: '../../../components/error.yml'
+    '500':
+      description: Internal error
+      content:
+        application/json:
+          schema:
+            $ref: '../../../components/error.yml'

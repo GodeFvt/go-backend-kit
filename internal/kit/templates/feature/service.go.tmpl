@@ -1,0 +1,48 @@
+package usecase
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	feature "{{.Module}}/internal/{{.Name}}/v1"
+)
+
+var (
+	ErrInvalidTitle = errors.New("title must have 1 to 120 characters")
+	ErrInvalidLimit = errors.New("limit must be from 1 to 100")
+)
+
+type Service struct {
+	repository feature.Repository
+}
+
+func New(repository feature.Repository) *Service {
+	return &Service{repository: repository}
+}
+
+func (s *Service) List(ctx context.Context, limit int) ([]feature.Record, error) {
+	if limit < 1 || limit > 100 {
+		return nil, ErrInvalidLimit
+	}
+	records, err := s.repository.List(ctx, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list {{.Name}}: %w", err)
+	}
+	return records, nil
+}
+
+func (s *Service) Create(ctx context.Context, title string) (feature.Record, error) {
+	title = strings.TrimSpace(title)
+	if title == "" || utf8.RuneCountInString(title) > 120 {
+		return feature.Record{}, ErrInvalidTitle
+	}
+	record := feature.Record{ID: rand.Text(), Title: title}
+	if err := s.repository.Create(ctx, record); err != nil {
+		return feature.Record{}, fmt.Errorf("create {{.Name}}: %w", err)
+	}
+	return record, nil
+}

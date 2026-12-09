@@ -1,0 +1,18 @@
+# {{.Type}} API
+
+Create and list records stored in {{.DB}}.
+
+| Method and path | Input | Success |
+| --- | --- | --- |
+| GET /v1/{{.Name}} | Optional limit, 1–100, default 20 | 200, a JSON array ordered by ID |
+| POST /v1/{{.Name}} | JSON object with a title string | 201, a record with id and title |
+
+The service trims the title and requires 1–120 Unicode characters after trimming. A missing or invalid title, invalid JSON, and an invalid list limit return 400 with an error code and message. Unexpected storage errors return 500. An empty list is an empty array.
+
+## Acceptance cases
+
+- Create a record with a title padded by spaces. The saved title is trimmed. List returns the same ID and title.
+- Create a record containing a whitespace-only title. Expect 400 and no saved record.
+- List with a limit above 100. Expect 400. List an empty database. Expect 200 and an empty array.
+
+See the feature's OpenAPI Path Item at api-spec/{{.Name}}/v1/paths/collection.yml.

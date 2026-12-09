@@ -1,0 +1,52 @@
+package handler
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/labstack/echo/v5"
+
+	"{{.Module}}/internal/httpx"
+	"{{.Module}}/internal/{{.Name}}/v1/usecase"
+)
+
+type Handler struct {
+	service *usecase.Service
+}
+
+func Register(router *echo.Echo, service *usecase.Service) {
+	h := Handler{service: service}
+	router.GET("/v1/{{.Name}}", h.list)
+	router.POST("/v1/{{.Name}}", h.create)
+}
+
+func (h Handler) list(c *echo.Context) error {
+	limit, err := httpx.Limit(c.QueryParam("limit"))
+	if err != nil {
+		return httpx.WriteError(c, http.StatusBadRequest, "invalid_limit", err.Error())
+	}
+	records, err := h.service.List(c.Request().Context(), limit)
+	if err != nil {
+		return httpx.InternalError(c, err)
+	}
+	result := make([]recordResponse, 0, len(records))
+	for _, record := range records {
+		result = append(result, response(record))
+	}
+	return c.JSON(http.StatusOK, result)
+}
+
+func (h Handler) create(c *echo.Context) error {
+	var request createRequest
+	if err := httpx.ReadJSON(c, &request); err != nil {
+		return httpx.WriteError(c, http.StatusBadRequest, "invalid_body", err.Error())
+	}
+	record, err := h.service.Create(c.Request().Context(), request.Title)
+	if errors.Is(err, usecase.ErrInvalidTitle) {
+		return httpx.WriteError(c, http.StatusBadRequest, "invalid_title", err.Error())
+	}
+	if err != nil {
+		return httpx.InternalError(c, err)
+	}
+	return c.JSON(http.StatusCreated, response(record))
+}

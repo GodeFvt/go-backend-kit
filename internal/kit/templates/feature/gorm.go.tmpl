@@ -1,0 +1,42 @@
+package repository
+
+import (
+	"context"
+	"fmt"
+
+	"gorm.io/gorm"
+
+	feature "{{.Module}}/internal/{{.Name}}/v1"
+)
+
+type Repository struct {
+	db *gorm.DB
+}
+
+func New(db *gorm.DB) *Repository {
+	return &Repository{db: db}
+}
+
+type row struct {
+	ID    string `gorm:"column:id;primaryKey"`
+	Title string `gorm:"column:title"`
+}
+
+func (r *Repository) List(ctx context.Context, limit int) ([]feature.Record, error) {
+	rows := make([]row, 0)
+	if err := r.db.WithContext(ctx).Table("{{.Name}}").Select("id", "title").Order("id").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("select {{.Name}}: %w", err)
+	}
+	result := make([]feature.Record, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, feature.Record{ID: row.ID, Title: row.Title})
+	}
+	return result, nil
+}
+
+func (r *Repository) Create(ctx context.Context, record feature.Record) error {
+	if err := r.db.WithContext(ctx).Table("{{.Name}}").Create(&row{ID: record.ID, Title: record.Title}).Error; err != nil {
+		return fmt.Errorf("insert {{.Name}}: %w", err)
+	}
+	return nil
+}

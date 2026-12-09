@@ -1,0 +1,54 @@
+package app
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/labstack/echo/v5"
+
+	"{{.Module}}/api-spec"
+	"{{.Module}}/internal/db"
+)
+
+func Run(ctx context.Context) error {
+	databases, err := db.Open(ctx, usesPostgres, usesMongo)
+	if err != nil {
+		return err
+	}
+	defer databases.Close()
+
+	router := echo.New()
+	router.GET("/livez", func(c *echo.Context) error {
+		return c.NoContent(http.StatusNoContent)
+	})
+	router.GET("/readyz", func(c *echo.Context) error {
+		ctx, cancel := context.WithTimeout(c.Request().Context(), 2*time.Second)
+		defer cancel()
+		if err := databases.Ping(ctx); err != nil {
+			return c.JSON(http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+		}
+		return c.NoContent(http.StatusNoContent)
+	})
+	apispec.Register(router)
+	registerManualRoutes(router)
+
+	server := &http.Server{
+		Handler: router, ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: time.Minute,
+	}
+	listeners := []listener{ {
+		name: "HTTP", addr: envOr("HTTP_ADDR", "127.0.0.1:8080"),
+		serve: server.Serve, stop: server.Shutdown,
+	}}
+	listeners = append(listeners, registerFeatures(router, databases)...)
+	return runListeners(ctx, listeners)
+}
+
+func envOr(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}

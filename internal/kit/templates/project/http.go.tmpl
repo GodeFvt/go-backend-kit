@@ -1,0 +1,56 @@
+package httpx
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"mime"
+	"net/http"
+	"strconv"
+
+	"github.com/labstack/echo/v5"
+)
+
+type Error struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func WriteError(c *echo.Context, status int, code, message string) error {
+	return c.JSON(status, Error{Code: code, Message: message})
+}
+
+func InternalError(c *echo.Context, err error) error {
+	slog.ErrorContext(c.Request().Context(), "request failed", "error", err)
+	return WriteError(c, http.StatusInternalServerError, "internal_error", "Internal server error")
+}
+
+func ReadJSON(c *echo.Context, dest any) error {
+	contentType, _, err := mime.ParseMediaType(c.Request().Header.Get("Content-Type"))
+	if err != nil || contentType != "application/json" {
+		return errors.New("content type must be application/json")
+	}
+	body := http.MaxBytesReader(c.Response(), c.Request().Body, 1<<20)
+	defer body.Close()
+	decoder := json.NewDecoder(body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dest); err != nil {
+		return errors.New("request must be a valid JSON object")
+	}
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		return errors.New("request must contain exactly one JSON object")
+	}
+	return nil
+}
+
+func Limit(value string) (int, error) {
+	if value == "" {
+		return 20, nil
+	}
+	limit, err := strconv.Atoi(value)
+	if err != nil || limit < 1 || limit > 100 {
+		return 0, errors.New("limit must be an integer from 1 to 100")
+	}
+	return limit, nil
+}

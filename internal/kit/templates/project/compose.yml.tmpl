@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: bekit
+      POSTGRES_PASSWORD: localdev
+      POSTGRES_DB: bekit
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bekit -d bekit"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  mongo:
+    image: mongo:8.2.12-noble
+    profiles: ["mongo"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok ? 0 : 2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  postgres-data:
+  mongo-data:
