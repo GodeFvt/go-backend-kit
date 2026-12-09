@@ -1,0 +1,22 @@
+# HTTP cookies
+
+`internal/cookiex` provides a host-only cookie helper with `Set`, `Read`, and `Clear`. The sample Echo feature stores only a theme preference. It uses `HttpOnly`, `SameSite=Lax`, a feature-specific path, and `Secure` by default. Changing or clearing the preference uses Go's cross-origin protection.
+
+## Try the cookie lifecycle
+
+For local HTTP, set `COOKIE_SECURE=false` in the shell that runs `go run ./cmd/api`. For HTTPS, use the default `true`. Configure the database and migrations as shown in the [README](../README.md).
+
+```sh
+curl -i -c cookies.txt -X PUT http://127.0.0.1:8080/v1/preferences/theme \
+  -H 'Content-Type: application/json' -d '{"theme":"dark"}'
+
+curl -b cookies.txt http://127.0.0.1:8080/v1/preferences/theme
+
+curl -i -b cookies.txt -c cookies.txt -X DELETE http://127.0.0.1:8080/v1/preferences/theme
+
+curl -b cookies.txt http://127.0.0.1:8080/v1/preferences/theme
+```
+
+The first GET returns `dark`. The last GET returns the default `system`. The feature's endpoints appear in Swagger UI at `/docs`.
+
+For an authentication feature, put identity and permissions in a verified server-side session and use an opaque session ID as the cookie value. Keep the session lifetime and cookie lifetime consistent. If the project uses Redis for sessions, revoke the server-side session during logout in addition to clearing the cookie.

@@ -1,0 +1,75 @@
+package handler
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/labstack/echo/v5"
+
+	"{{.Module}}/internal/cookiex"
+	"{{.Module}}/internal/httpx"
+)
+
+const path = "/v1/preferences/theme"
+
+type themePreference struct {
+	Theme string `json:"theme"`
+}
+
+type handler struct {
+	cookie cookiex.Cookie
+	origin *http.CrossOriginProtection
+}
+
+func Register(router *echo.Echo, secure bool) {
+	h := handler{
+		cookie: cookiex.Cookie{Name: "bekit_theme", Path: path, AllowHTTP: !secure},
+		origin: http.NewCrossOriginProtection(),
+	}
+	router.GET(path, h.get)
+	router.PUT(path, h.put)
+	router.DELETE(path, h.clear)
+}
+
+func (h handler) get(c *echo.Context) error {
+	c.Response().Header().Set("Cache-Control", "no-store")
+	theme, err := h.cookie.Read(c.Request())
+	if err != nil || !validTheme(theme) {
+		theme = "system"
+	}
+	return c.JSON(http.StatusOK, themePreference{Theme: theme})
+}
+
+func (h handler) put(c *echo.Context) error {
+	if err := h.origin.Check(c.Request()); err != nil {
+		return httpx.WriteError(c, http.StatusForbidden, "cross_origin", "Cross-origin request is not allowed")
+	}
+	var input themePreference
+	if err := httpx.ReadJSON(c, &input); err != nil {
+		return httpx.WriteError(c, http.StatusBadRequest, "invalid_body", err.Error())
+	}
+	if !validTheme(input.Theme) {
+		return httpx.WriteError(c, http.StatusBadRequest, "invalid_theme", "Theme must be light, dark, or system")
+	}
+	if err := h.cookie.Set(c.Response(), input.Theme, 30*24*time.Hour); err != nil {
+		return httpx.InternalError(c, err)
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+func (h handler) clear(c *echo.Context) error {
+	if err := h.origin.Check(c.Request()); err != nil {
+		return httpx.WriteError(c, http.StatusForbidden, "cross_origin", "Cross-origin request is not allowed")
+	}
+	h.cookie.Clear(c.Response())
+	return c.NoContent(http.StatusNoContent)
+}
+
+func validTheme(theme string) bool {
+	switch theme {
+	case "light", "dark", "system":
+		return true
+	default:
+		return false
+	}
+}

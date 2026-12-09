@@ -1,0 +1,51 @@
+package cookiex
+
+import (
+	"errors"
+	"net/http"
+	"time"
+)
+
+// Cookie describes a host-only cookie that scripts cannot read.
+type Cookie struct {
+	Name   string
+	Path   string
+	AllowHTTP bool
+}
+
+func (c Cookie) Read(r *http.Request) (string, error) {
+	cookie, err := r.Cookie(c.Name)
+	if err != nil {
+		return "", err
+	}
+	return cookie.Value, nil
+}
+
+func (c Cookie) Set(w http.ResponseWriter, value string, ttl time.Duration) error {
+	if ttl < time.Second || ttl > 400*24*time.Hour {
+		return errors.New("cookie TTL must be between one second and 400 days")
+	}
+	cookie := c.base()
+	cookie.Value = value
+	cookie.MaxAge = int(ttl / time.Second)
+	cookie.Expires = time.Now().Add(ttl)
+	if err := cookie.Valid(); err != nil {
+		return err
+	}
+	http.SetCookie(w, &cookie)
+	return nil
+}
+
+func (c Cookie) Clear(w http.ResponseWriter) {
+	cookie := c.base()
+	cookie.MaxAge = -1
+	cookie.Expires = time.Unix(0, 0)
+	http.SetCookie(w, &cookie)
+}
+
+func (c Cookie) base() http.Cookie {
+	return http.Cookie{
+		Name: c.Name, Path: c.Path, Secure: !c.AllowHTTP,
+		HttpOnly: true, SameSite: http.SameSiteLaxMode,
+	}
+}

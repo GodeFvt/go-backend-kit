@@ -1,0 +1,58 @@
+package redisx
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+)
+
+type Client struct {
+	client *redis.Client
+}
+
+func Open(ctx context.Context, address string) (*Client, error) {
+	if address == "" {
+		return nil, errors.New("REDIS_URL is required when Redis is enabled")
+	}
+	options, err := redis.ParseURL(address)
+	if err != nil {
+		return nil, errors.New("invalid REDIS_URL; use a Redis connection URL")
+	}
+	options.ContextTimeoutEnabled = true
+	c := &Client{client: redis.NewClient(options)}
+	if err := c.Ping(ctx); err != nil {
+		_ = c.Close()
+		return nil, err
+	}
+	return c, nil
+}
+
+func (c *Client) Ping(ctx context.Context) error {
+	if err := c.client.Ping(ctx).Err(); err != nil {
+		return fmt.Errorf("Redis ping failed: %w", err)
+	}
+	return nil
+}
+
+func (c *Client) Close() error {
+	return c.client.Close()
+}
+
+func (c *Client) Get(ctx context.Context, key string) (value string, found bool, err error) {
+	value, err = c.client.Get(ctx, key).Result()
+	if errors.Is(err, redis.Nil) {
+		return "", false, nil
+	}
+	return value, err == nil, err
+}
+
+func (c *Client) Set(ctx context.Context, key, value string, ttl time.Duration) error {
+	return c.client.Set(ctx, key, value, ttl).Err()
+}
+
+func (c *Client) Delete(ctx context.Context, key string) error {
+	return c.client.Del(ctx, key).Err()
+}

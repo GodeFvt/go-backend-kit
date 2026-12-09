@@ -12,9 +12,11 @@ import (
 const help = `Go Backend Kit
 
 Usage:
-  bekit new <project-dir> --module <module-path> [--postgres-access sqlx|gorm]
+  bekit new <project-dir> --module <module-path> [--postgres-access sqlx|gorm] [--redis] [--cookies]
   bekit add feature <name> [--db postgres|mongo]
   bekit add grpc <feature>
+  bekit add redis
+  bekit add cookies
   bekit docs bundle
   bekit version
 
@@ -51,19 +53,21 @@ func Run(ctx context.Context, args []string, output io.Writer) error {
 
 func runNew(ctx context.Context, args []string, output io.Writer) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: bekit new <project-dir> --module <module-path> [--postgres-access sqlx|gorm]")
+		return fmt.Errorf("usage: bekit new <project-dir> --module <module-path> [--postgres-access sqlx|gorm] [--redis] [--cookies]")
 	}
 	flags := flag.NewFlagSet("new", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	module := flags.String("module", "", "Go module path")
 	access := flags.String("postgres-access", "sqlx", "PostgreSQL access: sqlx or gorm")
+	redis := flags.Bool("redis", false, "enable Redis")
+	cookies := flags.Bool("cookies", false, "enable HTTP cookie helpers and preference example")
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %v", flags.Args())
 	}
-	target, err := newProject(ctx, args[0], *module, *access)
+	target, err := newProject(ctx, args[0], *module, *access, integrationOptions{Redis: *redis, Cookies: *cookies})
 	if err != nil {
 		return err
 	}
@@ -72,8 +76,8 @@ func runNew(ctx context.Context, args []string, output io.Writer) error {
 }
 
 func runAdd(ctx context.Context, args []string, output io.Writer) error {
-	if len(args) < 2 {
-		return fmt.Errorf("usage: bekit add feature <name> [--db postgres|mongo] or bekit add grpc <feature>")
+	if len(args) == 0 {
+		return fmt.Errorf("usage: bekit add feature, grpc, redis or cookies; run bekit help")
 	}
 	root, err := os.Getwd()
 	if err != nil {
@@ -81,6 +85,9 @@ func runAdd(ctx context.Context, args []string, output io.Writer) error {
 	}
 	switch args[0] {
 	case "feature":
+		if len(args) < 2 {
+			return fmt.Errorf("usage: bekit add feature <name> [--db postgres|mongo]")
+		}
 		flags := flag.NewFlagSet("feature", flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
 		db := flags.String("db", "postgres", "postgres or mongo")
@@ -103,6 +110,15 @@ func runAdd(ctx context.Context, args []string, output io.Writer) error {
 			return err
 		}
 		_, err = fmt.Fprintf(output, "Added gRPC for %s. See docs/grpc.md.\n", args[1])
+		return err
+	case "redis", "cookies":
+		if len(args) != 1 {
+			return fmt.Errorf("usage: bekit add %s", args[0])
+		}
+		if err := addIntegration(ctx, root, args[0]); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(output, "Added %s. See docs/%s.md.\n", args[0], args[0])
 		return err
 	default:
 		return fmt.Errorf("unknown add command %q", args[0])

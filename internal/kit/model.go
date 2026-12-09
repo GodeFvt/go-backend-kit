@@ -19,6 +19,7 @@ import (
 const manifestPath = ".bekit.json"
 const registryPath = "internal/app/wire_gen.go"
 const manifestVersion = 1
+const integrationManifestVersion = 2
 
 var featureName = regexp.MustCompile(`^[a-z][a-z0-9]{0,39}$`)
 
@@ -33,11 +34,22 @@ func (f feature) Type() string {
 }
 
 type project struct {
-	Schema         int       `json:"schema"`
-	Module         string    `json:"module"`
-	PostgresAccess string    `json:"postgres_access"`
-	RegistryHash   string    `json:"registry_sha256"`
-	Features       []feature `json:"features"`
+	Schema          int       `json:"schema"`
+	Module          string    `json:"module"`
+	PostgresAccess  string    `json:"postgres_access"`
+	RegistryHash    string    `json:"registry_sha256"`
+	IntegrationHash string    `json:"integration_sha256,omitempty"`
+	Features        []feature `json:"features"`
+	integrationOptions
+}
+
+type integrationOptions struct {
+	Redis   bool `json:"redis,omitempty"`
+	Cookies bool `json:"cookies,omitempty"`
+}
+
+func (o integrationOptions) enabled() bool {
+	return o.Redis || o.Cookies
 }
 
 func (p project) HasStore(name string) bool {
@@ -49,8 +61,11 @@ func (p project) HasGRPC() bool {
 }
 
 func (p project) validate() error {
-	if p.Schema != manifestVersion {
+	if p.Schema != manifestVersion && p.Schema != integrationManifestVersion {
 		return fmt.Errorf("unsupported .bekit.json schema %d", p.Schema)
+	}
+	if p.integrationOptions.enabled() != (p.Schema == integrationManifestVersion) {
+		return fmt.Errorf("integration options do not match .bekit.json schema %d", p.Schema)
 	}
 	if err := module.CheckPath(p.Module); err != nil {
 		return fmt.Errorf("invalid --module: %w", err)

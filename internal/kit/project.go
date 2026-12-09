@@ -37,10 +37,14 @@ var projectTemplates = map[string]string{
 	"docs/grpc.md":                  "project/grpc.md.tmpl",
 }
 
-func newProject(ctx context.Context, name, module, access string) (string, error) {
+func newProject(ctx context.Context, name, module, access string, options integrationOptions) (string, error) {
 	p := project{
 		Schema: manifestVersion, Module: module, PostgresAccess: access,
-		Features: []feature{{Name: sampleFeature, DB: "postgres"}},
+		Features:           []feature{{Name: sampleFeature, DB: "postgres"}},
+		integrationOptions: options,
+	}
+	if options.enabled() {
+		p.Schema = integrationManifestVersion
 	}
 	if err := p.validate(); err != nil {
 		return "", err
@@ -80,6 +84,19 @@ func newProject(ctx context.Context, name, module, access string) (string, error
 	}
 	if err := apply(stage, changes); err != nil {
 		return "", err
+	}
+	if options.enabled() {
+		p, err = loadProject(stage)
+		if err != nil {
+			return "", err
+		}
+		integrationChanges, err := integrationFiles(ctx, stage, p, options)
+		if err != nil {
+			return "", err
+		}
+		if err := apply(stage, integrationChanges); err != nil {
+			return "", err
+		}
 	}
 	if err := runGo(ctx, stage, "mod", "tidy"); err != nil {
 		return "", err

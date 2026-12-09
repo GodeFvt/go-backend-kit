@@ -52,3 +52,14 @@ Configure `MONGODB_URI` and `MONGODB_DATABASE` and apply both stores' pending mi
 | [Items spec](docs/specs/items.md) | Example request, response and acceptance cases |
 
 Run `go test ./...` after editing the generated project.
+
+{{if .Redis}}
+## Redis
+
+See [Redis](docs/redis.md) for starting the container, setting REDIS_URL, and injecting the shared client into a feature.
+{{end}}
+{{if .Cookies}}
+## Cookies
+
+See [HTTP cookies](docs/cookies.md) to try the sample theme preference and reuse the cookie helper.
+{{end}}

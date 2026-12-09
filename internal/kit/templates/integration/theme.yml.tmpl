@@ -1,0 +1,76 @@
+get:
+  tags: [preferences]
+  summary: Read the theme preference
+  operationId: getThemePreference
+  parameters:
+    - in: cookie
+      name: bekit_theme
+      schema:
+        type: string
+        enum: [light, dark, system]
+  responses:
+    '200':
+      description: Theme preference. Defaults to system.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [theme]
+            properties:
+              theme:
+                type: string
+                enum: [light, dark, system]
+put:
+  tags: [preferences]
+  summary: Set the theme preference cookie
+  operationId: setThemePreference
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [theme]
+          additionalProperties: false
+          properties:
+            theme:
+              type: string
+              enum: [light, dark, system]
+        example:
+          theme: dark
+  responses:
+    '204':
+      description: Theme cookie set for 30 days
+      headers:
+        Set-Cookie:
+          schema:
+            type: string
+    '400':
+      description: Invalid JSON or theme
+      content:
+        application/json:
+          schema:
+            $ref: '../../../components/error.yml'
+    '403':
+      description: Cross-origin write
+      content:
+        application/json:
+          schema:
+            $ref: '../../../components/error.yml'
+delete:
+  tags: [preferences]
+  summary: Clear the theme preference cookie
+  operationId: clearThemePreference
+  responses:
+    '204':
+      description: Theme cookie expired
+      headers:
+        Set-Cookie:
+          schema:
+            type: string
+    '403':
+      description: Cross-origin write
+      content:
+        application/json:
+          schema:
+            $ref: '../../../components/error.yml'

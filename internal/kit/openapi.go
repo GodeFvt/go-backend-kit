@@ -21,6 +21,10 @@ func specPath(f feature) string {
 }
 
 func addSpecPath(root string, f feature) (fileChange, error) {
+	return addPathRef(root, "/v1/"+f.Name, "./"+f.Name+"/v1/paths/collection.yml")
+}
+
+func addPathRef(root, path, reference string) (fileChange, error) {
 	change := fileChange{path: rootSpec}
 	content, err := readProjectFile(root, rootSpec)
 	if err != nil {
@@ -45,14 +49,13 @@ func addSpecPath(root string, f feature) (fileChange, error) {
 	if paths == nil || paths.Kind != yaml.MappingNode {
 		return change, fmt.Errorf("expected a paths mapping in %s", rootSpec)
 	}
-	path := "/v1/" + f.Name
 	for i := 0; i < len(paths.Content); i += 2 {
 		if paths.Content[i].Value == path {
 			return change, fmt.Errorf("OpenAPI path %s already exists", path)
 		}
 	}
 	var ref yaml.Node
-	if err := ref.Encode(map[string]string{"$ref": "./" + f.Name + "/v1/paths/collection.yml"}); err != nil {
+	if err := ref.Encode(map[string]string{"$ref": reference}); err != nil {
 		return change, err
 	}
 	paths.Style = 0
