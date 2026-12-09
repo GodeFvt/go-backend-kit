@@ -1,0 +1,51 @@
+package repository
+
+import (
+	"context"
+	"fmt"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"{{.Module}}/models/entity"
+"{{.Module}}/models/filter"
+feature "{{.Module}}/service/{{.Name}}/v1"
+)
+
+type {{.Name}}Repository struct {
+	collection *mongo.Collection
+}
+
+func NewMongo{{.Type}}Repository(db *mongo.Database) feature.{{.Type}}Repository {
+	return &{{.Name}}Repository{collection: db.Collection("{{.Name}}")}
+}
+
+type document struct {
+	ID    string `bson:"_id"`
+	Title string `bson:"title"`
+}
+
+func (r *{{.Name}}Repository) List(ctx context.Context, input filter.{{.Type}}Filter) ([]entity.{{.Type}}, error) {
+	opts := options.Find().SetSort(bson.D{bson.E{Key: "_id", Value: 1}}).SetLimit(int64(input.Limit))
+	cursor, err := r.collection.Find(ctx, bson.D{}, opts)
+	if err != nil {
+		return nil, fmt.Errorf("find {{.Name}}: %w", err)
+	}
+	var rows []document
+	if err := cursor.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("decode {{.Name}}: %w", err)
+	}
+	result := make([]entity.{{.Type}}, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, entity.{{.Type}}{ID: row.ID, Title: row.Title})
+	}
+	return result, nil
+}
+
+func (r *{{.Name}}Repository) Create(ctx context.Context, record entity.{{.Type}}) error {
+	if _, err := r.collection.InsertOne(ctx, document{ID: record.ID, Title: record.Title}); err != nil {
+		return fmt.Errorf("insert {{.Name}}: %w", err)
+	}
+	return nil
+}

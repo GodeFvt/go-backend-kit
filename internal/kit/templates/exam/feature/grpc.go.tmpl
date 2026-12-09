@@ -1,0 +1,46 @@
+package handler
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"{{.Module}}/models/filter"
+feature "{{.Module}}/service/{{.Name}}/v1"
+"{{.Module}}/service/{{.Name}}/v1/usecase"
+	pb "{{.Module}}/proto/{{.Name}}/v1"
+)
+
+type grpcHandler struct {
+	pb.Unimplemented{{.Type}}ServiceServer
+	service feature.{{.Type}}Usecase
+}
+
+func New{{.Type}}GRPC(service feature.{{.Type}}Usecase) *grpcHandler {
+	return &grpcHandler{service: service}
+}
+
+func (s *grpcHandler) List(ctx context.Context, request *pb.ListRequest) (*pb.ListResponse, error) {
+	limit := int(request.GetLimit())
+	if limit == 0 {
+		limit = 20
+	}
+	records, err := s.service.List(ctx, filter.{{.Type}}Filter{Limit: limit})
+	switch {
+	case errors.Is(err, usecase.ErrInvalidLimit):
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	case ctx.Err() != nil:
+		return nil, status.FromContextError(ctx.Err()).Err()
+	case err != nil:
+		slog.ErrorContext(ctx, "list {{.Name}}", "error", err)
+		return nil, status.Error(codes.Internal, "Internal server error")
+	}
+	result := &pb.ListResponse{Records: make([]*pb.Record, 0, len(records))}
+	for _, record := range records {
+		result.Records = append(result.Records, &pb.Record{Id: record.ID, Title: record.Title})
+	}
+	return result, nil
+}

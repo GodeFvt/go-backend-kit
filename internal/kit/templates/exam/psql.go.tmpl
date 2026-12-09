@@ -1,0 +1,64 @@
+package psql
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	{{if eq .PostgresAccess "gorm"}}
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	{{else}}
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/jmoiron/sqlx"
+	{{end}}
+)
+
+type Client struct {
+	{{if eq .PostgresAccess "gorm"}}DB *gorm.DB{{else}}DB *sqlx.DB{{end}}
+	pool *sql.DB
+}
+
+func NewClient(ctx context.Context, url string) (*Client, error) {
+	if url == "" {
+		return nil, errors.New("POSTGRES_URL is required by a PostgreSQL feature")
+	}
+	{{if eq .PostgresAccess "gorm"}}
+	db, err := gorm.Open(postgres.Open(url), &gorm.Config{DisableAutomaticPing: true})
+	if err != nil {
+		return nil, errors.New("cannot open PostgreSQL; check POSTGRES_URL")
+	}
+	pool, err := db.DB()
+	if err != nil {
+		return nil, errors.New("cannot access PostgreSQL pool")
+	}
+	{{else}}
+	db, err := sqlx.Open("pgx", url)
+	if err != nil {
+		return nil, errors.New("cannot open PostgreSQL; check POSTGRES_URL")
+	}
+	pool := db.DB
+	{{end}}
+	pool.SetMaxOpenConns(10)
+	pool.SetMaxIdleConns(5)
+	pool.SetConnMaxLifetime(30 * time.Minute)
+	client := &Client{DB: db, pool: pool}
+	if err := client.Ping(ctx); err != nil {
+		_ = client.Close()
+		return nil, err
+	}
+	return client, nil
+}
+
+func (c *Client) Ping(ctx context.Context) error {
+	if err := c.pool.PingContext(ctx); err != nil {
+		return fmt.Errorf("PostgreSQL ping failed: %w", err)
+	}
+	return nil
+}
+
+func (c *Client) Close() error {
+	return c.pool.Close()
+}

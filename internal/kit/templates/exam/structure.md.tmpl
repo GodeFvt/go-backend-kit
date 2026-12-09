@@ -1,0 +1,38 @@
+# Project structure
+
+```text
+main.go                              entry point and shared client wiring
+services_gen.go                     generated feature wiring
+route/v1/                            versioned route registration
+service/<feature>/v1/
+  handler.go                         HTTP handler interface
+  usecase.go                         business operations interface
+  repository.go                      storage interface
+  handler/                           Echo handlers and response mapping
+  usecase/                           business operations
+  repository/                        SQLx, GORM, or MongoDB implementation
+models/dto/                          request and response types
+models/entity/                       domain records
+models/filter/                       typed filters
+constants/
+errs/
+middleware/
+utils/                               database, input, and optional integration helpers
+migrations/database/postgres/
+migrations/database/mongo/           after adding a MongoDB feature
+api-spec/<feature>/v1/
+  openapi.yml
+  paths/
+  components/schemas/
+docs/specs/
+integration/
+proto/                               contracts for optional gRPC
+```
+
+`main.go` opens the active database clients, constructs the Echo router, and calls `registerServices` in `services_gen.go`. The generated registry creates each feature's repository, use case, and handler and passes them to that feature's typed route registration.
+
+Write business logic in the use case. Define its data requirements in the repository interface and implement them with parameterized SQL or MongoDB operations. HTTP handlers decode requests into DTOs and pass request contexts to use cases. Add custom routing in the versioned router and registrations in `main.go`.
+
+Define the client-visible behavior in `docs/specs/<feature>.md`. In `api-spec/<feature>/v1`, add paths and schemas and reference them from the feature's OpenAPI document. Register each feature path in the root OpenAPI and run `make bundle`.
+
+`bekit add feature <name>` creates these files. Keep `.bekit.json`, `services_gen.go`, and `integrations_gen.go` in version control to extend the project with Bekit. The checked-in generated code builds with Go directly.

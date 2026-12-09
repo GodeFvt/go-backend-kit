@@ -1,0 +1,34 @@
+package middleware
+
+import (
+	"net/http"
+
+	"github.com/labstack/echo/v5"
+
+	"{{.Module}}/constants"
+	"{{.Module}}/errs"
+)
+
+type GoMiddleware struct {
+	origin *http.CrossOriginProtection
+}
+
+func NewGoMiddleware() *GoMiddleware {
+	return &GoMiddleware{origin: http.NewCrossOriginProtection()}
+}
+
+func (m *GoMiddleware) CrossOriginWrite(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		if err := m.origin.Check(c.Request()); err != nil {
+			return errs.Write(c, http.StatusForbidden, constants.ErrorCrossOrigin, "Cross-origin request is not allowed")
+		}
+		return next(c)
+	}
+}
+
+func (m *GoMiddleware) NoStore(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		c.Response().Header().Set("Cache-Control", "no-store")
+		return next(c)
+	}
+}

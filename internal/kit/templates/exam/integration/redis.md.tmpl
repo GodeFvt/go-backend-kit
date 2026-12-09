@@ -1,0 +1,38 @@
+# Redis
+
+This project has a shared Redis client in `utils/redis`. The server opens it at startup and includes it in `/readyz`. Configure Redis separately from the PostgreSQL and MongoDB feature stores.
+
+## Run Redis locally
+
+Run this from the project root. The Redis container publishes its port on loopback.
+
+```sh
+docker compose up -d --wait redis
+```
+
+Set the connection URL in the same shell that runs the API, along with the database settings in the [README](../README.md).
+
+```sh
+# Bash or Zsh
+export REDIS_URL='redis://127.0.0.1:6379/0'
+go run ./cmd/api
+```
+
+```powershell
+$env:REDIS_URL = 'redis://127.0.0.1:6379/0'
+go run ./cmd/api
+```
+
+Use your Redis service's connection URL in a deployed environment. For a TLS-enabled service use a `rediss://` URL. Supply credentials through the environment or a secret store.
+
+## Use the shared client
+
+Use `resources.Redis` in `integrations_manual.go` to inject the client into a repository, use case or middleware that needs it. Keep request context and keys scoped to the feature. The API can distinguish a missing key from an empty string.
+
+```go
+err := client.Set(ctx, "catalog:item:123", encodedItem, 5*time.Minute)
+value, found, err := client.Get(ctx, "catalog:item:123")
+err = client.Delete(ctx, "catalog:item:123")
+```
+
+These are separate operation examples. Handle errors at each call. Use a positive TTL for a cache entry and invalidate it after relevant writes. The example collection APIs use their configured PostgreSQL or MongoDB store.

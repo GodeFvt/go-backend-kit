@@ -1,0 +1,8 @@
+package route
+
+import feature "{{.Module}}/service/{{.Name}}/v1"
+
+func (r *Route) Register{{.Type}}Route(handler feature.{{.Type}}Handler) {
+	r.e.GET("/v1/{{.Name}}", handler.Fetch{{.Type}})
+	r.e.POST("/v1/{{.Name}}", handler.Create{{.Type}})
+}

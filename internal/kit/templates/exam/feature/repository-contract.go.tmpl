@@ -1,0 +1,13 @@
+package {{.Name}}
+
+import (
+	"context"
+
+	"{{.Module}}/models/entity"
+	"{{.Module}}/models/filter"
+)
+
+type {{.Type}}Repository interface {
+	List(ctx context.Context, input filter.{{.Type}}Filter) ([]entity.{{.Type}}, error)
+	Create(ctx context.Context, record entity.{{.Type}}) error
+}

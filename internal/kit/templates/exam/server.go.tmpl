@@ -1,0 +1,57 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"time"
+)
+
+type listener struct {
+	name  string
+	addr  string
+	serve func(net.Listener) error
+	stop  func(context.Context) error
+}
+
+func runListeners(ctx context.Context, servers []listener) error {
+	listeners := make([]net.Listener, 0, len(servers))
+	defer func() {
+		for _, current := range listeners {
+			_ = current.Close()
+		}
+	}()
+	config := net.ListenConfig{}
+	for _, server := range servers {
+		current, err := config.Listen(ctx, "tcp", server.addr)
+		if err != nil {
+			return fmt.Errorf("listen on %s %s: %w", server.name, server.addr, err)
+		}
+		listeners = append(listeners, current)
+	}
+	done := make(chan error, len(servers))
+	for i, server := range servers {
+		go func() {
+			slog.Info("listening", "transport", server.name, "address", listeners[i].Addr())
+			done <- server.serve(listeners[i])
+		}()
+	}
+	var result error
+	select {
+	case <-ctx.Done():
+	case err := <-done:
+		if err != nil {
+			result = fmt.Errorf("serve: %w", err)
+		} else {
+			result = errors.New("listener stopped unexpectedly")
+		}
+	}
+	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for _, server := range servers {
+		result = errors.Join(result, server.stop(shutdown))
+	}
+	return result
+}

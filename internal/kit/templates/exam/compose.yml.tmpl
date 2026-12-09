@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: bekit
+      POSTGRES_PASSWORD: localdev
+      POSTGRES_DB: bekit
+    ports:
+      - "127.0.0.1:${PG_LOCAL_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bekit -d bekit"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:8.8.6-alpine
+    profiles: ["redis"]
+    ports:
+      - "127.0.0.1:${REDIS_LOCAL_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  mongo:
+    image: mongo:8.2.12-noble
+    profiles: ["mongo"]
+    ports:
+      - "127.0.0.1:${MONGO_LOCAL_PORT:-27017}:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok ? 0 : 2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  app:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile-development
+    environment:
+      HTTP_ADDR: 0.0.0.0:8080
+      POSTGRES_URL: postgres://bekit:localdev@postgres:5432/bekit?sslmode=disable
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DATABASE: bekit
+      REDIS_URL: redis://redis:6379/0
+      COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:${HTTP_LOCAL_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  postgres-data:
+  mongo-data:

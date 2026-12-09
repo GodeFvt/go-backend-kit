@@ -1,0 +1,52 @@
+package integration
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestStarterAPI(t *testing.T) {
+	base := strings.TrimRight(os.Getenv("INTEGRATION_BASE_URL"), "/")
+	if base == "" {
+		t.Skip("set INTEGRATION_BASE_URL to test against the running service")
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	for _, check := range []struct {
+		path string
+		status int
+	}{
+		{"/readyz", http.StatusNoContent},
+		{"/v1/items", http.StatusOK},
+		{"/openapi.json", http.StatusOK},
+	} {
+		t.Run(check.path, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+check.path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response, err := client.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer response.Body.Close()
+			if response.StatusCode != check.status {
+				t.Fatalf("got HTTP %d, want %d", response.StatusCode, check.status)
+			}
+			if check.path == "/openapi.json" {
+				var document struct {
+					Paths map[string]json.RawMessage
+				}
+				if err := json.NewDecoder(response.Body).Decode(&document); err != nil {
+					t.Fatal(err)
+				}
+				if _, ok := document.Paths["/v1/items"]; !ok {
+					t.Fatal("combined OpenAPI is missing /v1/items")
+				}
+			}
+		})
+	}
+}

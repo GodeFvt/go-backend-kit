@@ -1,0 +1,24 @@
+package errs
+
+import (
+	"log/slog"
+	"net/http"
+
+	"github.com/labstack/echo/v5"
+
+	"{{.Module}}/constants"
+)
+
+type Error struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func Write(c *echo.Context, status int, code, message string) error {
+	return c.JSON(status, Error{Code: code, Message: message})
+}
+
+func Internal(c *echo.Context, err error) error {
+	slog.ErrorContext(c.Request().Context(), "request failed", "error", err)
+	return Write(c, http.StatusInternalServerError, constants.ErrorInternal, "Internal server error")
+}

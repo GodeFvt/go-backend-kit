@@ -1,0 +1,43 @@
+package route
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/labstack/echo/v5"
+
+	"{{.Module}}/middleware"
+)
+
+type Route struct {
+	e     *echo.Echo
+	middl *middleware.GoMiddleware
+}
+
+func NewRoute(e *echo.Echo, middl *middleware.GoMiddleware) *Route {
+	return &Route{e: e, middl: middl}
+}
+
+func (r *Route) RegisterHealthEndpoints(ping func(context.Context) error) {
+	r.e.GET("/livez", func(c *echo.Context) error {
+		return c.NoContent(http.StatusNoContent)
+	})
+	r.e.GET("/readyz", func(c *echo.Context) error {
+		ctx, cancel := context.WithTimeout(c.Request().Context(), 2*time.Second)
+		defer cancel()
+		if err := ping(ctx); err != nil {
+			return c.JSON(http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+		}
+		return c.NoContent(http.StatusNoContent)
+	})
+}
+
+func (r *Route) RegisterSwaggerEndpoints(spec, page []byte) {
+	r.e.GET("/openapi.json", func(c *echo.Context) error {
+		return c.Blob(http.StatusOK, "application/json", spec)
+	})
+	r.e.GET("/docs", func(c *echo.Context) error {
+		return c.HTMLBlob(http.StatusOK, page)
+	})
+}

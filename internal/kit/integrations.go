@@ -42,7 +42,9 @@ func addIntegration(ctx context.Context, root, name string) error {
 	default:
 		return fmt.Errorf("unknown integration %q", name)
 	}
-	p.Schema = integrationManifestVersion
+	if !p.ExamLayout() {
+		p.Schema = integrationManifestVersion
+	}
 
 	changes, err := integrationFiles(ctx, root, p, added)
 	if err != nil {
@@ -61,36 +63,63 @@ func addIntegration(ctx context.Context, root, name string) error {
 
 func integrationFiles(ctx context.Context, root string, p project, added integrationOptions) ([]fileChange, error) {
 	const tmpl = "integration/"
+	registryFile, registryTemplate := integrationRegistry, tmpl+"wiring.go.tmpl"
+	manualFile, manualTemplate := "internal/app/integrations_manual.go", tmpl+"manual.go.tmpl"
+	specReference := "./preferences/v1/paths/theme.yml"
+	if p.ExamLayout() {
+		registryFile, registryTemplate = "integrations_gen.go", "exam/integration/wiring.go.tmpl"
+		manualFile, manualTemplate = "integrations_manual.go", "exam/integration/manual.go.tmpl"
+		specReference = "./preference/v1/openapi.yml#/paths/~1v1~1preferences~1theme"
+	}
 	files := make(map[string]string)
 	var changes []fileChange
-	before, err := optionalFile(root, integrationRegistry)
+	before, err := optionalFile(root, registryFile)
 	if err != nil {
 		return nil, err
 	}
 	if p.IntegrationHash == "" {
 		if before != nil {
-			return nil, fmt.Errorf("%s already exists without a matching manifest", integrationRegistry)
+			return nil, fmt.Errorf("%s already exists without a matching manifest", registryFile)
 		}
-		app, err := attachIntegrations(root)
-		if err != nil {
-			return nil, err
+		if !p.ExamLayout() {
+			app, err := attachIntegrations(root)
+			if err != nil {
+				return nil, err
+			}
+			changes = append(changes, app)
 		}
-		changes = append(changes, app)
-		files["internal/app/integrations_manual.go"] = tmpl + "manual.go.tmpl"
+		files[manualFile] = manualTemplate
 	} else if before == nil || p.IntegrationHash != digest(before) {
-		return nil, fmt.Errorf("%s changed outside bekit; put application wiring in internal/app/integrations_manual.go", integrationRegistry)
+		return nil, fmt.Errorf("%s changed outside bekit; put application wiring in %s", registryFile, manualFile)
 	}
 
-	if added.Redis {
-		files["internal/redisx/client.go"] = tmpl + "redis.go.tmpl"
-		files["compose.redis.yml"] = tmpl + "redis.compose.yml.tmpl"
-		files["docs/redis.md"] = tmpl + "redis.md.tmpl"
-	}
-	if added.Cookies {
-		files["internal/cookiex/cookie.go"] = tmpl + "cookie.go.tmpl"
-		files["internal/preferences/v1/handler/http.go"] = tmpl + "preferences.go.tmpl"
-		files["api-spec/preferences/v1/paths/theme.yml"] = tmpl + "theme.yml.tmpl"
-		files["docs/cookies.md"] = tmpl + "cookies.md.tmpl"
+	if p.ExamLayout() {
+		if added.Redis {
+			files["utils/redis/client.go"] = "exam/integration/redis.go.tmpl"
+			files["docs/redis.md"] = "exam/integration/redis.md.tmpl"
+		}
+		if added.Cookies {
+			files["utils/cookie/cookie.go"] = "exam/integration/cookie.go.tmpl"
+			files["service/preference/v1/handler.go"] = "exam/integration/preference-contract.go.tmpl"
+			files["service/preference/v1/handler/preference_handler.go"] = "exam/integration/preference.go.tmpl"
+			files["route/v1/preference_route.go"] = "exam/integration/preference-route.go.tmpl"
+			files["models/dto/preference_dto.go"] = "exam/integration/preference-dto.go.tmpl"
+			files["api-spec/preference/v1/openapi.yml"] = "exam/integration/preference-openapi.yml.tmpl"
+			files["api-spec/preference/v1/paths/theme.yml"] = tmpl + "theme.yml.tmpl"
+			files["docs/cookies.md"] = "exam/integration/cookies.md.tmpl"
+		}
+	} else {
+		if added.Redis {
+			files["internal/redisx/client.go"] = tmpl + "redis.go.tmpl"
+			files["compose.redis.yml"] = tmpl + "redis.compose.yml.tmpl"
+			files["docs/redis.md"] = tmpl + "redis.md.tmpl"
+		}
+		if added.Cookies {
+			files["internal/cookiex/cookie.go"] = tmpl + "cookie.go.tmpl"
+			files["internal/preferences/v1/handler/http.go"] = tmpl + "preferences.go.tmpl"
+			files["api-spec/preferences/v1/paths/theme.yml"] = tmpl + "theme.yml.tmpl"
+			files["docs/cookies.md"] = tmpl + "cookies.md.tmpl"
+		}
 	}
 
 	for path, template := range files {
@@ -101,7 +130,7 @@ func integrationFiles(ctx context.Context, root string, p project, added integra
 		changes = append(changes, fileChange{path: path, after: body})
 	}
 	if added.Cookies {
-		spec, err := addPathRef(root, "/v1/preferences/theme", "./preferences/v1/paths/theme.yml")
+		spec, err := addPathRef(root, "/v1/preferences/theme", specReference)
 		if err != nil {
 			return nil, err
 		}
@@ -113,12 +142,12 @@ func integrationFiles(ctx context.Context, root string, p project, added integra
 		changes = append(changes, bundles...)
 	}
 
-	registry, err := render(tmpl+"wiring.go.tmpl", integrationRegistry, p)
+	registry, err := render(registryTemplate, registryFile, p)
 	if err != nil {
 		return nil, err
 	}
 	p.IntegrationHash = digest(registry)
-	changes = append(changes, fileChange{path: integrationRegistry, before: before, after: registry})
+	changes = append(changes, fileChange{path: registryFile, before: before, after: registry})
 	return projectChanges(root, p, changes)
 }
 

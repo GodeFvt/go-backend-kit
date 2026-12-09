@@ -1,0 +1,61 @@
+package main
+
+import (
+	"context"
+	"os"
+	"time"
+
+	"{{.Module}}/utils/mongodb"
+	"{{.Module}}/utils/psql"
+)
+
+type connections struct {
+	postgres *psql.Client
+	mongo    *mongodb.Client
+}
+
+func openConnections(ctx context.Context) (*connections, error) {
+	startup, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	c := &connections{}
+	if usesPostgres {
+		client, err := psql.NewClient(startup, os.Getenv("POSTGRES_URL"))
+		if err != nil {
+			return nil, err
+		}
+		c.postgres = client
+	}
+	if usesMongo {
+		client, err := mongodb.NewClient(startup, os.Getenv("MONGODB_URI"), os.Getenv("MONGODB_DATABASE"))
+		if err != nil {
+			c.close()
+			return nil, err
+		}
+		c.mongo = client
+	}
+	return c, nil
+}
+
+func (c *connections) ping(ctx context.Context) error {
+	if c.postgres != nil {
+		if err := c.postgres.Ping(ctx); err != nil {
+			return err
+		}
+	}
+	if c.mongo != nil {
+		return c.mongo.Ping(ctx)
+	}
+	return nil
+}
+
+func (c *connections) close() {
+	if c.postgres != nil {
+		_ = c.postgres.Close()
+	}
+	if c.mongo != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = c.mongo.Close(ctx)
+	}
+}

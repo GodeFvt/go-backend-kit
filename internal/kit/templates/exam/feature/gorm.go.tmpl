@@ -1,0 +1,44 @@
+package repository
+
+import (
+	"context"
+	"fmt"
+
+	"gorm.io/gorm"
+
+	"{{.Module}}/models/entity"
+"{{.Module}}/models/filter"
+feature "{{.Module}}/service/{{.Name}}/v1"
+)
+
+type {{.Name}}Repository struct {
+	db *gorm.DB
+}
+
+func NewPsql{{.Type}}Repository(db *gorm.DB) feature.{{.Type}}Repository {
+	return &{{.Name}}Repository{db: db}
+}
+
+type row struct {
+	ID    string `gorm:"column:id;primaryKey"`
+	Title string `gorm:"column:title"`
+}
+
+func (r *{{.Name}}Repository) List(ctx context.Context, input filter.{{.Type}}Filter) ([]entity.{{.Type}}, error) {
+	rows := make([]row, 0)
+	if err := r.db.WithContext(ctx).Table("{{.Name}}").Select("id", "title").Order("id").Limit(input.Limit).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("select {{.Name}}: %w", err)
+	}
+	result := make([]entity.{{.Type}}, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, entity.{{.Type}}{ID: row.ID, Title: row.Title})
+	}
+	return result, nil
+}
+
+func (r *{{.Name}}Repository) Create(ctx context.Context, record entity.{{.Type}}) error {
+	if err := r.db.WithContext(ctx).Table("{{.Name}}").Create(&row{ID: record.ID, Title: record.Title}).Error; err != nil {
+		return fmt.Errorf("insert {{.Name}}: %w", err)
+	}
+	return nil
+}

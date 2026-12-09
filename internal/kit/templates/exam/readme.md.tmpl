@@ -1,0 +1,40 @@
+# {{.Module}}
+
+Your Go service uses the exam-booking-service layout. The Echo server and dependency wiring start at `main.go`. The project's Go module and source code build independently after generation.
+
+## Run locally
+
+Install [Go](https://go.dev/dl/), Docker with Compose, and the migration CLI described in [Migrations](docs/migrations.md).
+
+```sh
+cp .env.example .env
+set -a
+. ./.env
+set +a
+make app.dev.up
+{{if .Redis}}docker compose up -d --wait redis
+{{end}}make app.migration.up
+go run .
+```
+
+On PowerShell, set the environment variables from `.env.example` with `$env:NAME = 'value'` and run `docker compose up -d --wait postgres{{if .Redis}} redis{{end}}`, `migrate -database $env:POSTGRES_URL -path migrations/database/postgres up`, and `go run .`.
+
+Try [Swagger UI](http://127.0.0.1:8080/docs), [items](http://127.0.0.1:8080/v1/items), or [readiness](http://127.0.0.1:8080/readyz). PostgreSQL uses {{.PostgresAccess}}. Cookie examples over local HTTP require `COOKIE_SECURE=false`.
+
+## Add your own domain
+
+```sh
+bekit add feature products
+```
+
+The CLI adds models, versioned interfaces and implementations, routing, SQL migration, and a feature OpenAPI document. Start with `service/products/v1/` for your business logic and with `route/v1/products_route.go` for HTTP routing. The Go service runs with `go run .` and builds with `go build .`.
+
+| Guide | Covers |
+| --- | --- |
+| [Project structure](docs/project-structure.md) | Routes, interfaces, models, and the generated wiring |
+| [Migrations](docs/migrations.md) | PostgreSQL and MongoDB examples |
+| [Swagger](docs/swagger.md) | Per-feature OpenAPI and the combined bundle |
+| [gRPC](docs/grpc.md) | Add gRPC to an existing feature |
+{{if .Redis}}| [Redis](docs/redis.md) | Configure Redis and pass the shared client to feature code |
+{{end}}{{if .Cookies}}| [Cookies](docs/cookies.md) | Use and test the cookie helper |
+{{end}}| [Items spec](docs/specs/items.md) | Sample feature contract |

@@ -1,0 +1,43 @@
+package validation
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"strconv"
+
+	"github.com/labstack/echo/v5"
+
+	"{{.Module}}/constants"
+)
+
+func ReadJSON(c *echo.Context, dest any) error {
+	contentType, _, err := mime.ParseMediaType(c.Request().Header.Get("Content-Type"))
+	if err != nil || contentType != "application/json" {
+		return errors.New("content type must be application/json")
+	}
+	body := http.MaxBytesReader(c.Response(), c.Request().Body, 1<<20)
+	defer body.Close()
+	decoder := json.NewDecoder(body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dest); err != nil {
+		return errors.New("request must be a valid JSON object")
+	}
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		return errors.New("request must contain exactly one JSON object")
+	}
+	return nil
+}
+
+func ListLimit(value string) (int, error) {
+	if value == "" {
+		return constants.DefaultListLimit, nil
+	}
+	limit, err := strconv.Atoi(value)
+	if err != nil || limit < 1 || limit > constants.MaxListLimit {
+		return 0, errors.New("limit must be an integer from 1 to 100")
+	}
+	return limit, nil
+}

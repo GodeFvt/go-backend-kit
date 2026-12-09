@@ -1,0 +1,51 @@
+package usecase
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"{{.Module}}/constants"
+	"{{.Module}}/models/entity"
+	"{{.Module}}/models/filter"
+	feature "{{.Module}}/service/{{.Name}}/v1"
+)
+
+var (
+	ErrInvalidTitle = errors.New("title must have 1 to 120 characters")
+	ErrInvalidLimit = errors.New("limit must be from 1 to 100")
+)
+
+type {{.Name}}Usecase struct {
+	repository feature.{{.Type}}Repository
+}
+
+func New{{.Type}}Usecase(repository feature.{{.Type}}Repository) feature.{{.Type}}Usecase {
+	return &{{.Name}}Usecase{repository: repository}
+}
+
+func (u *{{.Name}}Usecase) List(ctx context.Context, input filter.{{.Type}}Filter) ([]entity.{{.Type}}, error) {
+	if input.Limit < 1 || input.Limit > constants.MaxListLimit {
+		return nil, ErrInvalidLimit
+	}
+	records, err := u.repository.List(ctx, input)
+	if err != nil {
+		return nil, fmt.Errorf("list {{.Name}}: %w", err)
+	}
+	return records, nil
+}
+
+func (u *{{.Name}}Usecase) Create(ctx context.Context, title string) (entity.{{.Type}}, error) {
+	title = strings.TrimSpace(title)
+	if title == "" || utf8.RuneCountInString(title) > 120 {
+		return entity.{{.Type}}{}, ErrInvalidTitle
+	}
+	record := entity.{{.Type}}{ID: rand.Text(), Title: title}
+	if err := u.repository.Create(ctx, record); err != nil {
+		return entity.{{.Type}}{}, fmt.Errorf("create {{.Name}}: %w", err)
+	}
+	return record, nil
+}

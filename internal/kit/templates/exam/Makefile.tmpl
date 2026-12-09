@@ -1,0 +1,36 @@
+REDOCLY ?= redocly
+MIGRATION_PATH := migrations/database/postgres
+SPECS := $(shell find api-spec -name openapi.yml | sort)
+
+.PHONY: app.dev.up app.dev.down app.dev.run app.migration.up app.migration.version app.migration.down test test.integration bundle
+
+app.dev.up:
+	docker compose up -d --wait postgres redis
+
+app.dev.down:
+	docker compose down
+
+app.dev.run:
+	go run .
+
+app.migration.up:
+	migrate -database "$${POSTGRES_URL:?set POSTGRES_URL}" -path $(MIGRATION_PATH) up
+
+app.migration.version:
+	migrate -database "$${POSTGRES_URL:?set POSTGRES_URL}" -path $(MIGRATION_PATH) version
+
+app.migration.down:
+	migrate -database "$${POSTGRES_URL:?set POSTGRES_URL}" -path $(MIGRATION_PATH) down 1
+
+test:
+	go test ./...
+
+test.integration:
+	INTEGRATION_BASE_URL="$${INTEGRATION_BASE_URL:-http://127.0.0.1:8080}" go test ./integration -count=1
+
+bundle:
+	@set -e; for spec in $(SPECS); do \
+		dir=$$(dirname "$$spec"); \
+		$(REDOCLY) bundle "$$spec" --output "$$dir/openapi_bundle.yml"; \
+		$(REDOCLY) bundle "$$spec" --output "$$dir/openapi_bundle.json"; \
+	done

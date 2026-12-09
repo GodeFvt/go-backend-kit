@@ -1,0 +1,12 @@
+package route
+
+import (
+	"{{.Module}}/constants"
+	preference "{{.Module}}/service/preference/v1"
+)
+
+func (r *Route) RegisterPreferenceRoute(handler preference.PreferenceHandler) {
+	r.e.GET(constants.ThemePath, handler.FetchTheme, r.middl.NoStore)
+	r.e.PUT(constants.ThemePath, handler.SetTheme, r.middl.CrossOriginWrite)
+	r.e.DELETE(constants.ThemePath, handler.ClearTheme, r.middl.CrossOriginWrite)
+}

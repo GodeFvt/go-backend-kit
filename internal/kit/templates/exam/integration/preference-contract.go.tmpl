@@ -1,0 +1,9 @@
+package preference
+
+import "github.com/labstack/echo/v5"
+
+type PreferenceHandler interface {
+	FetchTheme(c *echo.Context) error
+	SetTheme(c *echo.Context) error
+	ClearTheme(c *echo.Context) error
+}

@@ -39,12 +39,9 @@ var projectTemplates = map[string]string{
 
 func newProject(ctx context.Context, name, module, access string, options integrationOptions) (string, error) {
 	p := project{
-		Schema: manifestVersion, Module: module, PostgresAccess: access,
+		Schema: examLayoutVersion, Module: module, PostgresAccess: access,
 		Features:           []feature{{Name: sampleFeature, DB: "postgres"}},
 		integrationOptions: options,
-	}
-	if options.enabled() {
-		p.Schema = integrationManifestVersion
 	}
 	if err := p.validate(); err != nil {
 		return "", err
@@ -64,7 +61,7 @@ func newProject(ctx context.Context, name, module, access string, options integr
 		return "", err
 	}
 	defer os.RemoveAll(stage)
-	for path, template := range projectTemplates {
+	for path, template := range examProjectTemplates {
 		data, err := render(template, path, p)
 		if err != nil {
 			return "", err
@@ -85,18 +82,16 @@ func newProject(ctx context.Context, name, module, access string, options integr
 	if err := apply(stage, changes); err != nil {
 		return "", err
 	}
-	if options.enabled() {
-		p, err = loadProject(stage)
-		if err != nil {
-			return "", err
-		}
-		integrationChanges, err := integrationFiles(ctx, stage, p, options)
-		if err != nil {
-			return "", err
-		}
-		if err := apply(stage, integrationChanges); err != nil {
-			return "", err
-		}
+	p, err = loadProject(stage)
+	if err != nil {
+		return "", err
+	}
+	extra, err := integrationFiles(ctx, stage, p, options)
+	if err != nil {
+		return "", err
+	}
+	if err := apply(stage, extra); err != nil {
+		return "", err
 	}
 	if err := runGo(ctx, stage, "mod", "tidy"); err != nil {
 		return "", err
@@ -161,6 +156,10 @@ func featureFiles(root string, p project, f feature) ([]fileChange, error) {
 		"docs/specs/" + f.Name + ".md":                  "feature/spec.md.tmpl",
 	}
 	migrationDir := "migrations/" + f.DB
+	if p.ExamLayout() {
+		files = examFeatureTemplates(f, variant)
+		migrationDir = "migrations/database/" + f.DB
+	}
 	version, err := nextMigration(root, migrationDir)
 	if err != nil {
 		return nil, err
@@ -185,7 +184,7 @@ func featureFiles(root string, p project, f feature) ([]fileChange, error) {
 }
 
 func completeFeature(ctx context.Context, root string, p project, f feature, changes []fileChange) ([]fileChange, error) {
-	spec, err := addSpecPath(root, f)
+	spec, err := addSpecPath(root, p, f)
 	if err != nil {
 		return nil, err
 	}
@@ -198,17 +197,21 @@ func completeFeature(ctx context.Context, root string, p project, f feature, cha
 }
 
 func projectChanges(root string, p project, changes []fileChange) ([]fileChange, error) {
-	oldRegistry, err := optionalFile(root, registryPath)
+	registryFile, template, manual := registryPath, "project/wire.go.tmpl", "internal/app/manual.go"
+	if p.ExamLayout() {
+		registryFile, template, manual = "services_gen.go", "exam/services.go.tmpl", "route/v1/route.go or main.go"
+	}
+	oldRegistry, err := optionalFile(root, registryFile)
 	if err != nil {
 		return nil, err
 	}
 	if p.RegistryHash != "" && (oldRegistry == nil || p.RegistryHash != digest(oldRegistry)) {
-		return nil, fmt.Errorf("%s changed outside bekit; put custom wiring in internal/app/manual.go", registryPath)
+		return nil, fmt.Errorf("%s changed outside bekit; put custom wiring in %s", registryFile, manual)
 	}
 	if p.RegistryHash == "" && oldRegistry != nil {
-		return nil, fmt.Errorf("%s already exists without a matching manifest", registryPath)
+		return nil, fmt.Errorf("%s already exists without a matching manifest", registryFile)
 	}
-	registry, err := render("project/wire.go.tmpl", registryPath, p)
+	registry, err := render(template, registryFile, p)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +224,7 @@ func projectChanges(root string, p project, changes []fileChange) ([]fileChange,
 	if err != nil {
 		return nil, err
 	}
-	return append(changes, fileChange{path: registryPath, before: oldRegistry, after: registry},
+	return append(changes, fileChange{path: registryFile, before: oldRegistry, after: registry},
 		fileChange{path: manifestPath, before: before, after: append(body, '\n')}), nil
 }
 

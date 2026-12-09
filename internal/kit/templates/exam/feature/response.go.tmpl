@@ -1,0 +1,10 @@
+package handler
+
+import (
+	"{{.Module}}/models/dto"
+	"{{.Module}}/models/entity"
+)
+
+func new{{.Type}}Response(record entity.{{.Type}}) dto.{{.Type}}Response {
+	return dto.{{.Type}}Response{ID: record.ID, Title: record.Title}
+}

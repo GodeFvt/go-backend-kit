@@ -1,0 +1,13 @@
+package {{.Name}}
+
+import (
+	"context"
+
+	"{{.Module}}/models/entity"
+	"{{.Module}}/models/filter"
+)
+
+type {{.Type}}Usecase interface {
+	List(ctx context.Context, input filter.{{.Type}}Filter) ([]entity.{{.Type}}, error)
+	Create(ctx context.Context, title string) (entity.{{.Type}}, error)
+}

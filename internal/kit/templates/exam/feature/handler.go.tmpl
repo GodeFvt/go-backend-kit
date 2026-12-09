@@ -1,0 +1,55 @@
+package handler
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/labstack/echo/v5"
+
+	"{{.Module}}/constants"
+	"{{.Module}}/errs"
+	"{{.Module}}/models/dto"
+	"{{.Module}}/models/filter"
+	feature "{{.Module}}/service/{{.Name}}/v1"
+	"{{.Module}}/service/{{.Name}}/v1/usecase"
+	"{{.Module}}/utils/validation"
+)
+
+type {{.Name}}Handler struct {
+	usecase feature.{{.Type}}Usecase
+}
+
+func New{{.Type}}Handler(service feature.{{.Type}}Usecase) feature.{{.Type}}Handler {
+	return &{{.Name}}Handler{usecase: service}
+}
+
+func (h *{{.Name}}Handler) Fetch{{.Type}}(c *echo.Context) error {
+	limit, err := validation.ListLimit(c.QueryParam("limit"))
+	if err != nil {
+		return errs.Write(c, http.StatusBadRequest, constants.ErrorInvalidLimit, err.Error())
+	}
+	records, err := h.usecase.List(c.Request().Context(), filter.{{.Type}}Filter{Limit: limit})
+	if err != nil {
+		return errs.Internal(c, err)
+	}
+	result := make([]dto.{{.Type}}Response, 0, len(records))
+	for _, record := range records {
+		result = append(result, new{{.Type}}Response(record))
+	}
+	return c.JSON(http.StatusOK, result)
+}
+
+func (h *{{.Name}}Handler) Create{{.Type}}(c *echo.Context) error {
+	var request dto.Create{{.Type}}Request
+	if err := validation.ReadJSON(c, &request); err != nil {
+		return errs.Write(c, http.StatusBadRequest, constants.ErrorInvalidBody, err.Error())
+	}
+	record, err := h.usecase.Create(c.Request().Context(), request.Title)
+	if errors.Is(err, usecase.ErrInvalidTitle) {
+		return errs.Write(c, http.StatusBadRequest, "invalid_title", err.Error())
+	}
+	if err != nil {
+		return errs.Internal(c, err)
+	}
+	return c.JSON(http.StatusCreated, new{{.Type}}Response(record))
+}

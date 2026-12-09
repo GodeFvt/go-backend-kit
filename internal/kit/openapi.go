@@ -20,7 +20,10 @@ func specPath(f feature) string {
 	return "api-spec/" + f.Name + "/v1/paths/collection.yml"
 }
 
-func addSpecPath(root string, f feature) (fileChange, error) {
+func addSpecPath(root string, p project, f feature) (fileChange, error) {
+	if p.ExamLayout() {
+		return addPathRef(root, "/v1/"+f.Name, "./"+f.Name+"/v1/openapi.yml#/paths/~1v1~1"+f.Name)
+	}
 	return addPathRef(root, "/v1/"+f.Name, "./"+f.Name+"/v1/paths/collection.yml")
 }
 
@@ -132,6 +135,23 @@ func specBundles(ctx context.Context, root string, changes []fileChange) ([]file
 		}
 	}
 
+	specs, err := filepath.Glob(filepath.Join(stage, "api-spec", "*", "v1", "openapi.yml"))
+	if err != nil {
+		return nil, err
+	}
+	specs = append(specs, filepath.Join(stage, rootSpec))
+	var files []fileChange
+	for _, spec := range specs {
+		bundle, err := bundleSpec(ctx, root, stage, spec)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, bundle...)
+	}
+	return files, nil
+}
+
+func bundleSpec(ctx context.Context, root, stage, spec string) ([]fileChange, error) {
 	loader := openapi3.NewLoader()
 	loader.Context = ctx
 	loader.IsExternalRefsAllowed = true
@@ -146,7 +166,7 @@ func specBundles(ctx context.Context, root string, changes []fileChange) ([]file
 		}
 		return os.ReadFile(path)
 	}
-	doc, err := loader.LoadFromFile(filepath.Join(stage, rootSpec))
+	doc, err := loader.LoadFromFile(spec)
 	if err != nil {
 		return nil, fmt.Errorf("load OpenAPI: %w", err)
 	}
@@ -168,13 +188,18 @@ func specBundles(ctx context.Context, root string, changes []fileChange) ([]file
 	if err != nil {
 		return nil, err
 	}
+	dir, err := filepath.Rel(stage, filepath.Dir(spec))
+	if err != nil {
+		return nil, err
+	}
+	dir = filepath.ToSlash(dir)
 	var files []fileChange
 	for _, item := range []struct {
 		path string
 		body []byte
 	}{
-		{"api-spec/openapi_bundle.json", append(jsonBody, '\n')},
-		{"api-spec/openapi_bundle.yml", yamlBody},
+		{dir + "/openapi_bundle.json", append(jsonBody, '\n')},
+		{dir + "/openapi_bundle.yml", yamlBody},
 	} {
 		before, err := optionalFile(root, item.path)
 		if err != nil {

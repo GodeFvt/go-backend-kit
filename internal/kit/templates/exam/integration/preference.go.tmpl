@@ -1,0 +1,63 @@
+package handler
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/labstack/echo/v5"
+
+	"{{.Module}}/constants"
+	"{{.Module}}/errs"
+	"{{.Module}}/models/dto"
+	preference "{{.Module}}/service/preference/v1"
+	"{{.Module}}/utils/cookie"
+	"{{.Module}}/utils/validation"
+)
+
+type preferenceHandler struct {
+	themeCookie cookie.Cookie
+}
+
+func NewPreferenceHandler(secure bool) preference.PreferenceHandler {
+	return &preferenceHandler{
+		themeCookie: cookie.Cookie{
+			Name: "bekit_theme", Path: constants.ThemePath, AllowHTTP: !secure,
+		},
+	}
+}
+
+func (h *preferenceHandler) FetchTheme(c *echo.Context) error {
+	theme, err := h.themeCookie.Read(c.Request())
+	if err != nil || !validTheme(theme) {
+		theme = "system"
+	}
+	return c.JSON(http.StatusOK, dto.ThemePreference{Theme: theme})
+}
+
+func (h *preferenceHandler) SetTheme(c *echo.Context) error {
+	var input dto.ThemePreference
+	if err := validation.ReadJSON(c, &input); err != nil {
+		return errs.Write(c, http.StatusBadRequest, constants.ErrorInvalidBody, err.Error())
+	}
+	if !validTheme(input.Theme) {
+		return errs.Write(c, http.StatusBadRequest, "invalid_theme", "Theme must be light, dark, or system")
+	}
+	if err := h.themeCookie.Set(c.Response(), input.Theme, 30*24*time.Hour); err != nil {
+		return errs.Internal(c, err)
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+func (h *preferenceHandler) ClearTheme(c *echo.Context) error {
+	h.themeCookie.Clear(c.Response())
+	return c.NoContent(http.StatusNoContent)
+}
+
+func validTheme(theme string) bool {
+	switch theme {
+	case "light", "dark", "system":
+		return true
+	default:
+		return false
+	}
+}

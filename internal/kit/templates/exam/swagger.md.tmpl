@@ -1,0 +1,9 @@
+# Swagger and OpenAPI
+
+The root document `api-spec/openapi.yml` references paths in each feature's `api-spec/<feature>/v1/openapi.yml`. That versioned document references its own Path Items in `paths/` and types in `components/schemas/`.
+
+Add a unique operation ID, request and response types, error codes, and examples. For a new URL, add both the feature Path Item and the root reference.
+
+Run `make bundle` to build the per-feature and combined JSON/YAML with Redocly. Use a supported version of Node and [Redocly CLI](https://redocly.com/docs/cli), or run `make bundle REDOCLY='npx --yes @redocly/cli@2.89.0'`. If Bekit is installed, `bekit docs bundle` also validates and bundles the specs.
+
+Rebuild or restart the API to embed the updated combined JSON. Open [Swagger UI](http://127.0.0.1:8080/docs) or fetch [the bundled spec](http://127.0.0.1:8080/openapi.json).

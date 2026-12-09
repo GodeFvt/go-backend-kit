@@ -20,6 +20,7 @@ const manifestPath = ".bekit.json"
 const registryPath = "internal/app/wire_gen.go"
 const manifestVersion = 1
 const integrationManifestVersion = 2
+const examLayoutVersion = 3
 
 var featureName = regexp.MustCompile(`^[a-z][a-z0-9]{0,39}$`)
 
@@ -60,11 +61,13 @@ func (p project) HasGRPC() bool {
 	return slices.ContainsFunc(p.Features, func(f feature) bool { return f.GRPC })
 }
 
+func (p project) ExamLayout() bool { return p.Schema == examLayoutVersion }
+
 func (p project) validate() error {
-	if p.Schema != manifestVersion && p.Schema != integrationManifestVersion {
+	if p.Schema != manifestVersion && p.Schema != integrationManifestVersion && !p.ExamLayout() {
 		return fmt.Errorf("unsupported .bekit.json schema %d", p.Schema)
 	}
-	if p.integrationOptions.enabled() != (p.Schema == integrationManifestVersion) {
+	if !p.ExamLayout() && p.integrationOptions.enabled() != (p.Schema == integrationManifestVersion) {
 		return fmt.Errorf("integration options do not match .bekit.json schema %d", p.Schema)
 	}
 	if err := module.CheckPath(p.Module); err != nil {

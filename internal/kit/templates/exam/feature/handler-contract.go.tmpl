@@ -1,0 +1,8 @@
+package {{.Name}}
+
+import "github.com/labstack/echo/v5"
+
+type {{.Type}}Handler interface {
+	Fetch{{.Type}}(c *echo.Context) error
+	Create{{.Type}}(c *echo.Context) error
+}

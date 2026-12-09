@@ -1,0 +1,45 @@
+package mongodb
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+)
+
+type Client struct {
+	DB *mongo.Database
+	client *mongo.Client
+}
+
+func NewClient(ctx context.Context, uri, database string) (*Client, error) {
+	if uri == "" || database == "" {
+		return nil, errors.New("MONGODB_URI and MONGODB_DATABASE are required by a MongoDB feature")
+	}
+	client, err := mongo.Connect(options.Client().ApplyURI(uri))
+	if err != nil {
+		return nil, errors.New("cannot open MongoDB; check MONGODB_URI")
+	}
+	resource := &Client{DB: client.Database(database), client: client}
+	if err := resource.Ping(ctx); err != nil {
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = resource.Close(shutdown)
+		return nil, err
+	}
+	return resource, nil
+}
+
+func (c *Client) Ping(ctx context.Context) error {
+	if err := c.client.Ping(ctx, nil); err != nil {
+		return fmt.Errorf("MongoDB ping failed: %w", err)
+	}
+	return nil
+}
+
+func (c *Client) Close(ctx context.Context) error {
+	return c.client.Disconnect(ctx)
+}

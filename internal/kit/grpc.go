@@ -61,8 +61,11 @@ func addGRPC(ctx context.Context, root, name string) error {
 		"--go-grpc_out=.", "--go-grpc_opt=paths=source_relative", protoPath); err != nil {
 		return err
 	}
-	adapterPath := "internal/" + f.Name + "/v1/grpcadapter/server.go"
-	adapter, err := render("feature/grpc.go.tmpl", adapterPath, data)
+	adapterPath, template := "internal/"+f.Name+"/v1/grpcadapter/server.go", "feature/grpc.go.tmpl"
+	if p.ExamLayout() {
+		adapterPath, template = "service/"+f.Name+"/v1/handler/grpc_handler.go", "exam/feature/grpc.go.tmpl"
+	}
+	adapter, err := render(template, adapterPath, data)
 	if err != nil {
 		return err
 	}
